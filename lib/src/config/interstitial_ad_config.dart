@@ -12,7 +12,9 @@ class InterstitialAdConfig {
 
   /// Default load timeout — abort the load attempt if the SDK doesn't
   /// call back within this window.
-  static const Duration defaultLoadTimeout = Duration(seconds: 20);
+  // Nobody watches a full-screen preload; 20 s logged slow mediation
+  // waterfalls (2G/3G, cheap phones) as timeouts and re-requested.
+  static const Duration defaultLoadTimeout = Duration(seconds: 60);
 
   /// Base delay for the first retry. Used as the seed for exponential
   /// backoff when [useExponentialBackoff] is true; used as a fixed delay
@@ -52,6 +54,12 @@ class InterstitialAdConfig {
   /// interstitial valid for about an hour.
   final Duration maxCacheAge;
 
+  /// How long after a show the next ad is loaded. Zero loads at once. Pass
+  /// about the app's interstitial cooldown: a load right after a show lands
+  /// inside AdMob's frequency cap (a wasted "cap reached" request) and the
+  /// ad then sits unshown until the cooldown ends, or expires.
+  final Duration reloadDelayAfterShow;
+
   /// Creates a new [InterstitialAdConfig] instance
   const InterstitialAdConfig({
     this.retryDelay = defaultRetryDelay,
@@ -65,6 +73,7 @@ class InterstitialAdConfig {
     this.capCooldown = const Duration(minutes: 15),
     this.noFillRetryDelay = const Duration(seconds: 60),
     this.maxCacheAge = const Duration(minutes: 55),
+    this.reloadDelayAfterShow = Duration.zero,
   });
 
   /// Creates a copy of this config with the given fields replaced
@@ -80,6 +89,7 @@ class InterstitialAdConfig {
     Duration? capCooldown,
     Duration? noFillRetryDelay,
     Duration? maxCacheAge,
+    Duration? reloadDelayAfterShow,
   }) {
     return InterstitialAdConfig(
       retryDelay: retryDelay ?? this.retryDelay,
@@ -94,6 +104,7 @@ class InterstitialAdConfig {
       capCooldown: capCooldown ?? this.capCooldown,
       noFillRetryDelay: noFillRetryDelay ?? this.noFillRetryDelay,
       maxCacheAge: maxCacheAge ?? this.maxCacheAge,
+      reloadDelayAfterShow: reloadDelayAfterShow ?? this.reloadDelayAfterShow,
     );
   }
 
@@ -111,7 +122,8 @@ class InterstitialAdConfig {
           autoReloadAfterShow == other.autoReloadAfterShow &&
           capCooldown == other.capCooldown &&
           noFillRetryDelay == other.noFillRetryDelay &&
-          maxCacheAge == other.maxCacheAge;
+          maxCacheAge == other.maxCacheAge &&
+          reloadDelayAfterShow == other.reloadDelayAfterShow;
 
   @override
   int get hashCode => Object.hash(
@@ -126,5 +138,6 @@ class InterstitialAdConfig {
         capCooldown,
         noFillRetryDelay,
         maxCacheAge,
+        reloadDelayAfterShow,
       );
 }

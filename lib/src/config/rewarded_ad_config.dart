@@ -12,7 +12,9 @@ class RewardedAdConfig {
 
   /// Default load timeout — abort the load attempt if the SDK doesn't
   /// call back within this window.
-  static const Duration defaultLoadTimeout = Duration(seconds: 20);
+  // Nobody watches a full-screen preload; 20 s logged slow mediation
+  // waterfalls (2G/3G, cheap phones) as timeouts and re-requested.
+  static const Duration defaultLoadTimeout = Duration(seconds: 60);
 
   /// Base delay for the first retry. Used as the seed for exponential
   /// backoff when [useExponentialBackoff] is true; used as a fixed delay

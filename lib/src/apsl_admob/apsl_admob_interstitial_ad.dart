@@ -21,6 +21,18 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 class ApslAdmobInterstitialAd extends ApslAdBase {
   final AdRequest _adRequest;
   final InterstitialAdConfig _config;
+
+  /// Set after a show when [InterstitialAdConfig.reloadDelayAfterShow] defers
+  /// the next load; background reloads wait for it.
+  DateTime? _autoLoadNotBefore;
+  Timer? _deferredReloadTimer;
+
+  @override
+  bool get autoLoadAllowed {
+    final t = _autoLoadNotBefore;
+    return t == null || !DateTime.now().isBefore(t);
+  }
+
   final LoadRetryGovernor _governor;
 
   InterstitialAd? _interstitialAd;
@@ -82,6 +94,8 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     _loadTimeoutTimer = null;
     _expiryTimer?.cancel();
     _expiryTimer = null;
+    _deferredReloadTimer?.cancel();
+    _deferredReloadTimer = null;
     _loadGeneration++; // invalidate any in-flight callbacks
     _dropCached();
     clearListeners();
@@ -248,7 +262,18 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     _isLoading = false;
 
     if (_config.autoReloadAfterShow) {
-      load();
+      final delay = _config.reloadDelayAfterShow;
+      if (delay <= Duration.zero) {
+        load();
+      } else {
+        _autoLoadNotBefore = DateTime.now().add(delay);
+        _deferredReloadTimer?.cancel();
+        _deferredReloadTimer = Timer(delay, () {
+          _deferredReloadTimer = null;
+          // In the background AdLoadResumer loads it on the next resume.
+          if (isAppInForeground && !isAdLoaded) load();
+        });
+      }
     }
   }
 

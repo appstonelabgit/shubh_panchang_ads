@@ -32,6 +32,10 @@ abstract class ApslAdBase {
   /// may load. Only full-screen formats that obey a cap report one.
   DateTime? get loadBlockedUntil => null;
 
+  /// Whether a background reload (resume, reconnect) may start now. False
+  /// while a full-screen ad defers its post-show reload.
+  bool get autoLoadAllowed => true;
+
   /// Starts a cap block persisted by an earlier run, so a relaunch does not
   /// ask a capped unit again. No-op for formats without a cap.
   void blockLoadsUntil(DateTime until) {}

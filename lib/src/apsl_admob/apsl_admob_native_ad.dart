@@ -133,11 +133,19 @@ class ApslAdmobNativeAd extends ApslAdBase {
     if (timeout != null) {
       _loadTimeoutTimer = Timer(timeout, () {
         if (generation != _loadGeneration || _isAdLoaded) return;
-        _isLoading = false;
-        _handleError(
-          AdErrorType.timeout,
-          errorMessage: 'Native ad load timed out',
-        );
+        // Soft timeout: tell hosts now so a reserved slot lets go, but keep
+        // the request. A slow mediation waterfall often fills late, and the
+        // old re-request here disposed that fill and asked again.
+        fireAdFailedToLoad(null, 'Native ad load timed out');
+        fireNativeAdReadyForSetState(null);
+        _loadTimeoutTimer = Timer(timeout * 2, () {
+          if (generation != _loadGeneration || _isAdLoaded) return;
+          // No answer at all: release the slot without another request.
+          _isLoading = false;
+          _maxRetriesReached = true;
+          _nativeAd?.dispose();
+          _nativeAd = null;
+        });
       });
     }
 

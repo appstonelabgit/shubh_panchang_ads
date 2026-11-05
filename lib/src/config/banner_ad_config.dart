@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 /// Configuration class for banner ad settings.
 class BannerAdConfig {
   /// Base delay for the first retry. Subsequent retries use exponential
-  /// backoff (2s → 4s → 8s → …) capped at [defaultMaxRetryDelay].
-  static const Duration defaultRetryDelay = Duration(seconds: 2);
+  /// backoff (15 s → 30 s) capped at [defaultMaxRetryDelay].
+  static const Duration defaultRetryDelay = Duration(seconds: 15);
 
   /// Cap for exponential backoff between retries.
   static const Duration defaultMaxRetryDelay = Duration(seconds: 64);
 
   /// Maximum number of retry attempts before giving up.
-  static const int defaultMaxRetries = 5;
+  static const int defaultMaxRetries = 2;
 
   /// Default load timeout — abort the load attempt if the SDK doesn't
   /// call back within this window.

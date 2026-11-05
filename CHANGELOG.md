@@ -15,6 +15,16 @@
   `webview_unavailable` (so reserved space collapses) and full-screen
   governors refuse without asking the SDK. Hosts listen on
   `WebViewOutage.instance.onChange` to log it.
+- Fewer wasted requests:
+  - Native load timeout is soft: hosts hear about it at `loadTimeout`, but
+    the request stays open and a late fill is shown; previously it was
+    disposed and re-requested 2 s later. Released after 3x with no answer.
+  - Interstitial and rewarded `defaultLoadTimeout` 20 s -> 60 s.
+  - Banner / native: no in-slot retry on no fill or timeout;
+    `defaultMaxRetries` 5 -> 2, `defaultRetryDelay` 2 s -> 15 s.
+  - `InterstitialAdConfig.reloadDelayAfterShow` (default zero) defers the
+    post-show reload; `ApslAdBase.autoLoadAllowed` makes the resume /
+    reconnect reloader respect it.
 
 ## 1.4.1
 

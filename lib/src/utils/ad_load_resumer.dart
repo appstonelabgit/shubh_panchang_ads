@@ -87,7 +87,7 @@ class AdLoadResumer with WidgetsBindingObserver {
 
   void _retryAllUnloaded() {
     for (final ad in _adsProvider()) {
-      if (!ad.isAdLoaded) {
+      if (!ad.isAdLoaded && ad.autoLoadAllowed) {
         // Fire-and-forget. Each ad's load() is internally guarded by
         // its own `_isLoading` flag, so a duplicate call is a no-op.
         ad.load();

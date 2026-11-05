@@ -93,11 +93,14 @@ bool isErrorRetryable(AdErrorType type) {
     // Paced session-wide by WebViewOutage; a per-unit retry would only
     // hit the same broken engine.
     case AdErrorType.webViewUnavailable:
+    // No fill rarely clears within a slot's life; the next mount or the
+    // banner's own refresh asks again. A timeout keeps its request open
+    // (soft timeout), so a retry would only discard a late fill.
+    case AdErrorType.noFill:
+    case AdErrorType.timeout:
       return false;
     case AdErrorType.networkError:
-    case AdErrorType.noFill:
     case AdErrorType.internalError:
-    case AdErrorType.timeout:
     case AdErrorType.unknown:
       return true;
   }
