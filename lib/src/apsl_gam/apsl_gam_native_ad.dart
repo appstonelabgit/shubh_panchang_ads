@@ -95,6 +95,14 @@ class ApslGamNativeAd extends ApslAdBase {
       fireAdFailedToLoad(null, malformed);
       return;
     }
+    if (!WebViewOutage.instance.canLoad) {
+      // Session-wide WebView outage: answer at once so a reserved slot
+      // collapses, and leave the SDK alone until the cooldown ends.
+      _maxRetriesReached = true;
+      fireAdFailedToLoad(null, kWebViewBlockedReason);
+      fireNativeAdReadyForSetState(null);
+      return;
+    }
     _isLoading = true;
     _impressionFired = false;
     _loadTimeoutTimer?.cancel();
@@ -175,10 +183,7 @@ class ApslGamNativeAd extends ApslAdBase {
         _nativeAd = null;
         ad.dispose();
         _loadTimeoutTimer?.cancel();
-        _handleError(
-          mapLoadAdError(error),
-          errorMessage: error.toString(),
-        );
+        _handleError(mapLoadAdError(error), errorMessage: error.toString());
       },
       onAdImpression: (ad) {
         if (_impressionFired) return;
@@ -191,7 +196,11 @@ class ApslGamNativeAd extends ApslAdBase {
 
   void _handleError(AdErrorType errorType, {String? errorMessage, Object? ad}) {
     if (!silenceDeadUnit(
-        adUnitId, adUnitType, errorType, errorMessage ?? errorType.message)) {
+      adUnitId,
+      adUnitType,
+      errorType,
+      errorMessage ?? errorType.message,
+    )) {
       fireAdFailedToLoad(ad, errorMessage ?? errorType.message);
     }
 
@@ -201,8 +210,11 @@ class ApslGamNativeAd extends ApslAdBase {
 
     if (canRetry) {
       final delay = _config.useExponentialBackoff
-          ? nextBackoff(_retryCount,
-              base: _config.retryDelay, maxDelay: _config.maxRetryDelay)
+          ? nextBackoff(
+              _retryCount,
+              base: _config.retryDelay,
+              maxDelay: _config.maxRetryDelay,
+            )
           : _config.retryDelay;
       _retryCount++;
       _retryTimer = Timer(delay, () {

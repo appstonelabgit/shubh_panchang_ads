@@ -6,6 +6,15 @@
   Android 4.0.0 / iOS 3.1.0). No breaking API changes from 9.1.0. The
   plugin still defaults to the legacy SDK; the Next-Gen SDK is opt-in on
   Android with `--dart-define=USE_NEXT_GEN_SDK=true` and is not used.
+- WebView / JavascriptEngine failures (Android code 0, "Unable to obtain
+  a JavascriptEngine") are classified as `AdErrorType.webViewUnavailable`
+  and paced session-wide by `WebViewOutage`: no loads for 60 s, then 5
+  min, then none for the session. Concurrent failures count once; any
+  successful load clears it; the first reopen re-initialises MobileAds
+  once. While blocked, banner and native slots answer at once with
+  `webview_unavailable` (so reserved space collapses) and full-screen
+  governors refuse without asking the SDK. Hosts listen on
+  `WebViewOutage.instance.onChange` to log it.
 
 ## 1.4.1
 

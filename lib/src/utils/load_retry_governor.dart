@@ -1,14 +1,12 @@
 import 'package:apsl_ads/src/enums/ad_error_type.dart';
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
+import 'package:apsl_ads/src/utils/webview_outage.dart';
 import 'package:flutter/widgets.dart';
 
 /// What to do after a failed load.
 class LoadFailureDecision {
-  const LoadFailureDecision._({
-    this.retryAfter,
-    this.disabledNow = false,
-  });
+  const LoadFailureDecision._({this.retryAfter, this.disabledNow = false});
 
   /// Retry once after this delay; null means wait for the next natural
   /// trigger (a show request, a resume, a reconnect).
@@ -57,6 +55,7 @@ class LoadRetryGovernor {
   /// Whether a load may start now.
   bool get canLoad {
     if (isDisabled) return false;
+    if (!WebViewOutage.instance.canLoad) return false;
     final until = _blockedUntil;
     return until == null || !_clock().isBefore(until);
   }
@@ -96,6 +95,9 @@ class LoadRetryGovernor {
               '${adUnitType.name} unit ${type.name}: ${message ?? type.message}',
         );
         return LoadFailureDecision._(disabledNow: first);
+      case AdErrorType.webViewUnavailable:
+        // WebViewOutage decides when any ad may load again.
+        return LoadFailureDecision.none;
       case AdErrorType.noFill:
       case AdErrorType.timeout:
       case AdErrorType.networkError:

@@ -25,6 +25,11 @@ enum AdErrorType {
   /// The unit exists but is set up for a different format (a banner id
   /// used for a native, say). It will never load as this format.
   wrongFormat,
+
+  /// The device's WebView, or the JavascriptEngine the SDK builds on it,
+  /// is unusable (AdMob code 0, "Unable to obtain a JavascriptEngine").
+  /// Every format fails the same way; [WebViewOutage] paces the retries.
+  webViewUnavailable,
 }
 
 /// Extension to provide user-friendly error messages
@@ -48,6 +53,8 @@ extension AdErrorTypeExtension on AdErrorType {
         return 'Ad unit frequency cap reached';
       case AdErrorType.wrongFormat:
         return "Ad unit doesn't match the requested format";
+      case AdErrorType.webViewUnavailable:
+        return 'WebView unavailable on this device';
     }
   }
 }

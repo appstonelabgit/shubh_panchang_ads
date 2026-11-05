@@ -36,6 +36,7 @@ export 'package:apsl_ads/src/utils/apsl_banner_ad.dart';
 export 'package:apsl_ads/src/utils/apsl_native_ad.dart';
 export 'package:apsl_ads/src/utils/ads_id_manager.dart';
 export 'package:apsl_ads/src/utils/test_ads_id_manager.dart';
+export 'package:apsl_ads/src/utils/webview_outage.dart';
 
 // Re-export google_mobile_ads so consumers don't need a separate dependency
 export 'package:google_mobile_ads/google_mobile_ads.dart';

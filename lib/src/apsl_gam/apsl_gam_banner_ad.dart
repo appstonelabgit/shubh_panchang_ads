@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:apsl_ads/src/utils/webview_outage.dart';
 import 'package:apsl_ads/src/apsl_ad_base.dart';
 import 'package:apsl_ads/src/config/banner_ad_config.dart';
 import 'package:apsl_ads/src/enums/ad_error_type.dart';
@@ -88,8 +89,11 @@ class ApslGamBannerAd extends ApslAdBase {
 
     if (canRetry) {
       final delay = _config.useExponentialBackoff
-          ? nextBackoff(_retryCount,
-              base: _config.retryDelay, maxDelay: _config.maxRetryDelay)
+          ? nextBackoff(
+              _retryCount,
+              base: _config.retryDelay,
+              maxDelay: _config.maxRetryDelay,
+            )
           : _config.retryDelay;
       _retryCount++;
       _retryTimer = Timer(delay, () {
@@ -119,6 +123,14 @@ class ApslGamBannerAd extends ApslAdBase {
       return;
     }
 
+    if (!WebViewOutage.instance.canLoad) {
+      // Session-wide WebView outage: answer at once so a reserved slot
+      // collapses, and leave the SDK alone until the cooldown ends.
+      _maxRetriesReached = true;
+      fireAdFailedToLoad(null, kWebViewBlockedReason);
+      fireBannerAdReadyForSetState(null);
+      return;
+    }
     _isLoading = true;
     _cancelTimers();
 

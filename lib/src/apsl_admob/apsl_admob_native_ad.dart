@@ -108,6 +108,14 @@ class ApslAdmobNativeAd extends ApslAdBase {
       fireAdFailedToLoad(null, malformed);
       return;
     }
+    if (!WebViewOutage.instance.canLoad) {
+      // Session-wide WebView outage: answer at once so a reserved slot
+      // collapses, and leave the SDK alone until the cooldown ends.
+      _maxRetriesReached = true;
+      fireAdFailedToLoad(null, kWebViewBlockedReason);
+      fireNativeAdReadyForSetState(null);
+      return;
+    }
     _isLoading = true;
     _impressionFired = false;
     _loadTimeoutTimer?.cancel();
@@ -188,10 +196,7 @@ class ApslAdmobNativeAd extends ApslAdBase {
         _nativeAd = null;
         ad.dispose();
         _loadTimeoutTimer?.cancel();
-        _handleError(
-          mapLoadAdError(error),
-          errorMessage: error.toString(),
-        );
+        _handleError(mapLoadAdError(error), errorMessage: error.toString());
       },
       onAdImpression: (ad) {
         // Fire impression callback exactly once per loaded ad. The
@@ -209,7 +214,11 @@ class ApslAdmobNativeAd extends ApslAdBase {
   /// and under [NativeAdConfig.maxRetries].
   void _handleError(AdErrorType errorType, {String? errorMessage, Object? ad}) {
     if (!silenceDeadUnit(
-        adUnitId, adUnitType, errorType, errorMessage ?? errorType.message)) {
+      adUnitId,
+      adUnitType,
+      errorType,
+      errorMessage ?? errorType.message,
+    )) {
       fireAdFailedToLoad(ad, errorMessage ?? errorType.message);
     }
 

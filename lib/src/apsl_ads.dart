@@ -37,13 +37,18 @@ class ApslAds {
   final _eventController = ApslEventController();
   Stream<AdEvent> get onEvent => _eventController.onEvent;
 
-  List<ApslAdBase> get _allAds =>
-      [..._interstitialAds, ..._rewardedAds, ..._appOpenAds];
+  List<ApslAdBase> get _allAds => [
+        ..._interstitialAds,
+        ..._rewardedAds,
+        ..._appOpenAds,
+      ];
 
   /// What the resume / reconnect reloader may warm. Rewarded ads load only
   /// when the user asks for one.
-  List<ApslAdBase> get _autoLoadableAds =>
-      [..._interstitialAds, ..._appOpenAds];
+  List<ApslAdBase> get _autoLoadableAds => [
+        ..._interstitialAds,
+        ..._appOpenAds,
+      ];
 
   /// Cooldown and minimum session for every app-open unit.
   final AppOpenPacing appOpenPacing = AppOpenPacing();
@@ -133,8 +138,9 @@ class ApslAds {
     _interstitialAdConfig =
         interstitialAdConfig ?? const InterstitialAdConfig();
     if (interstitialCooldown != null) {
-      _interstitialAdConfig =
-          _interstitialAdConfig.copyWith(capCooldown: interstitialCooldown);
+      _interstitialAdConfig = _interstitialAdConfig.copyWith(
+        capCooldown: interstitialCooldown,
+      );
     }
     _rewardedAdConfig = rewardedAdConfig ?? const RewardedAdConfig();
     appOpenPacing
@@ -154,6 +160,14 @@ class ApslAds {
       MobileAds.instance.updateRequestConfiguration(admobConfiguration);
     }
 
+    // After a WebView outage the SDK may hold a dead JavascriptEngine; one
+    // fresh initialize when loads reopen lets it rebuild on a WebView that
+    // has since recovered (an update, a re-enable).
+    WebViewOutage.instance.reinitialize ??= () async {
+      _logger.logInfo('WebView outage over: re-initialising MobileAds');
+      await MobileAds.instance.initialize();
+    };
+
     for (var appAdId in manager.appAdIds) {
       if (appAdId.appId.isEmpty) continue;
       final adNetworkName = getAdNetworkFromString(appAdId.adNetwork.name);
@@ -166,7 +180,8 @@ class ApslAds {
 
             response.adapterStatuses.forEach((key, value) {
               _logger.logInfo(
-                  'Google-mobile-ads Adapter status for $key: ${value.description}');
+                'Google-mobile-ads Adapter status for $key: ${value.description}',
+              );
             });
 
             // The SDK is considered initialized if AT LEAST ONE adapter is
@@ -175,11 +190,14 @@ class ApslAds {
             // adapterStatuses map is not guaranteed to start with a
             // ready adapter — leading to a misleading "failed to initialize"
             // log even when ad loads subsequently succeeded.
-            final anyAdapterReady = response.adapterStatuses.values
-                .any((s) => s.state == AdapterInitializationState.ready);
+            final anyAdapterReady = response.adapterStatuses.values.any(
+              (s) => s.state == AdapterInitializationState.ready,
+            );
 
             _eventController.fireNetworkInitializedEvent(
-                AdNetwork.admob, anyAdapterReady);
+              AdNetwork.admob,
+              anyAdapterReady,
+            );
 
             _isMobileAdNetworkInitialized = true;
           }
@@ -205,14 +223,18 @@ class ApslAds {
 
             response.adapterStatuses.forEach((key, value) {
               _logger.logInfo(
-                  'Google-mobile-ads Adapter status for $key: ${value.description}');
+                'Google-mobile-ads Adapter status for $key: ${value.description}',
+              );
             });
 
-            final anyAdapterReady = response.adapterStatuses.values
-                .any((s) => s.state == AdapterInitializationState.ready);
+            final anyAdapterReady = response.adapterStatuses.values.any(
+              (s) => s.state == AdapterInitializationState.ready,
+            );
 
             _eventController.fireNetworkInitializedEvent(
-                AdNetwork.adManager, anyAdapterReady);
+              AdNetwork.adManager,
+              anyAdapterReady,
+            );
 
             _isMobileAdNetworkInitialized = true;
           }
@@ -274,8 +296,10 @@ class ApslAds {
 
     switch (adNetwork) {
       case AdNetwork.admob:
-        assert(bannerId != null,
-            'You are trying to create a banner and Admob Banner id is null in ad id manager');
+        assert(
+          bannerId != null,
+          'You are trying to create a banner and Admob Banner id is null in ad id manager',
+        );
         if (bannerId != null) {
           ad = ApslAdmobBannerAd(
             bannerId,
@@ -292,11 +316,7 @@ class ApslAds {
 
       case AdNetwork.adManager:
         if (_enableAdManager && bannerId != null && bannerId.isNotEmpty) {
-          ad = ApslGamBannerAd(
-            bannerId,
-            adSize: adSize,
-            config: config,
-          );
+          ad = ApslGamBannerAd(bannerId, adSize: adSize, config: config);
           _eventController.setupEvents(ad);
           if (onAdFailedToLoad != null)
             ad.addOnAdFailedToLoad(onAdFailedToLoad);
@@ -367,8 +387,10 @@ class ApslAds {
 
     switch (adNetwork) {
       case AdNetwork.admob:
-        assert(nativeId != null,
-            'You are trying to create a native ad and Admob Native id is null in ad id manager');
+        assert(
+          nativeId != null,
+          'You are trying to create a native ad and Admob Native id is null in ad id manager',
+        );
         if (nativeId != null) {
           ad = ApslAdmobNativeAd(
             nativeId,
@@ -476,8 +498,9 @@ class ApslAds {
       appOpenAdManager.load();
 
       if (isShowAppOpenOnAppStateChange) {
-        _appLifecycleReactor =
-            AppLifecycleReactor(appOpenAdManager: appOpenAdManager);
+        _appLifecycleReactor = AppLifecycleReactor(
+          appOpenAdManager: appOpenAdManager,
+        );
         _appLifecycleReactor!.listenToAppStateChanges();
       }
       _appOpenAds.add(appOpenAdManager);
@@ -525,8 +548,9 @@ class ApslAds {
       appOpenAdManager.load();
 
       if (isShowAppOpenOnAppStateChange && _appLifecycleReactor == null) {
-        _appLifecycleReactor =
-            AppLifecycleReactor(appOpenAdManager: appOpenAdManager);
+        _appLifecycleReactor = AppLifecycleReactor(
+          appOpenAdManager: appOpenAdManager,
+        );
         _appLifecycleReactor!.listenToAppStateChanges();
       }
       _appOpenAds.add(appOpenAdManager);
@@ -556,10 +580,7 @@ class ApslAds {
   /// it only if it arrives within [timeout] while [stillEligible] holds;
   /// after that this request gets no ad (`adShowSkipped` with `timeout`,
   /// `screen` or `not_loaded`).
-  void showAppOpenWithin(
-    Duration timeout, {
-    bool Function()? stillEligible,
-  }) {
+  void showAppOpenWithin(Duration timeout, {bool Function()? stillEligible}) {
     for (final ad in _appOpenAds) {
       if (ad is ApslAdmobAppOpenAd) {
         return ad.showWithin(timeout, stillEligible: stillEligible);
@@ -789,7 +810,9 @@ class ApslAds {
   }
 
   ApslAdBase? _fetchAdByTypeAndNetwork(
-      AdUnitType adUnitType, AdNetwork adNetwork) {
+    AdUnitType adUnitType,
+    AdNetwork adNetwork,
+  ) {
     final mapForAds = {
       AdUnitType.rewarded: _rewardedAds,
       AdUnitType.interstitial: _interstitialAds,

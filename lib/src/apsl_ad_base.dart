@@ -1,5 +1,6 @@
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
+import 'package:apsl_ads/src/utils/webview_outage.dart';
 import 'package:flutter/foundation.dart';
 
 /// Base class for every ad implementation in the package.
@@ -114,7 +115,10 @@ abstract class ApslAdBase {
   // its handler) doesn't cause a ConcurrentModificationError.
 
   @protected
-  void fireAdLoaded(Object? data) => _fanOut(_onAdLoadedListeners, data);
+  void fireAdLoaded(Object? data) {
+    WebViewOutage.instance.onLoaded();
+    _fanOut(_onAdLoadedListeners, data);
+  }
 
   @protected
   void fireAdShowed(Object? data) => _fanOut(_onAdShowedListeners, data);
@@ -123,8 +127,12 @@ abstract class ApslAdBase {
   void fireAdClicked(Object? data) => _fanOut(_onAdClickedListeners, data);
 
   @protected
-  void fireAdFailedToLoad(Object? data, String errorMessage) =>
-      _fanOut(_onAdFailedToLoadListeners, data, errorMessage: errorMessage);
+  void fireAdFailedToLoad(Object? data, String errorMessage) {
+    // Every format reports here, so the session-wide WebView brake learns
+    // of an outage whichever ad hit it first.
+    WebViewOutage.instance.onLoadFailed(errorMessage);
+    _fanOut(_onAdFailedToLoadListeners, data, errorMessage: errorMessage);
+  }
 
   @protected
   void fireAdFailedToShow(Object? data, String errorMessage) =>
@@ -148,8 +156,11 @@ abstract class ApslAdBase {
       _fanOut(_onNativeAdReadyListeners, data);
 
   @protected
-  void fireEarnedReward(Object? data,
-          {String? rewardType, num? rewardAmount}) =>
+  void fireEarnedReward(
+    Object? data, {
+    String? rewardType,
+    num? rewardAmount,
+  }) =>
       _fanOut(
         _onEarnedRewardListeners,
         data,
