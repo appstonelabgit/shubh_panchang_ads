@@ -265,6 +265,9 @@ class ApslAds {
   ///
   /// * [adSize] - The size of the banner ad (defaults to standard banner)
   /// * [config] - Optional configuration for retry behavior, loading settings, and placeholders
+  /// * [extras] - Optional AdMob request extras (e.g. `{'collapsible': 'bottom'}`);
+  ///   with [extrasFirstRequestOnly] only the banner's first request sends them.
+  ///   AdMob only; ignored for Ad Manager. Null sends the request unchanged.
   ///
   /// Currently supported networks:
   /// * AdMob - Full support with all customization options
@@ -290,6 +293,8 @@ class ApslAds {
     BannerAdConfig? config,
     ApslAdCallback? onAdFailedToLoad,
     ApslAdCallback? onAdShowed,
+    Map<String, String>? extras,
+    bool extrasFirstRequestOnly = true,
   }) {
     ApslAdBase? ad;
     final bannerId = adIdManager.getAppIds(adNetwork).bannerId;
@@ -306,6 +311,8 @@ class ApslAds {
             adSize: adSize,
             adRequest: _adRequest,
             config: config,
+            extras: extras,
+            extrasFirstRequestOnly: extrasFirstRequestOnly,
           );
           _eventController.setupEvents(ad);
           if (onAdFailedToLoad != null)

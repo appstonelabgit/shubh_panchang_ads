@@ -7,6 +7,7 @@ import 'package:apsl_ads/src/enums/ad_error_type.dart';
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
 import 'package:apsl_ads/src/utils/ad_error_mapper.dart';
+import 'package:apsl_ads/src/utils/banner_request_extras.dart';
 import 'package:apsl_ads/src/utils/load_retry_governor.dart';
 import 'package:apsl_ads/src/utils/retry_policy.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ class ApslAdmobBannerAd extends ApslAdBase {
   final AdRequest _adRequest;
   final AdSize adSize;
   final BannerAdConfig _config;
+  final BannerRequestExtras _extras;
 
   /// The banner ad instance
   BannerAd? _bannerAd;
@@ -48,14 +50,28 @@ class ApslAdmobBannerAd extends ApslAdBase {
   /// Monotonically increasing token used to discard stale callbacks.
   int _loadGeneration = 0;
 
-  /// Creates a new [ApslAdmobBannerAd] instance
+  /// Creates a new [ApslAdmobBannerAd] instance.
+  ///
+  /// [extras] are added to the AdMob request (e.g. `{'collapsible':
+  /// 'bottom'}`). With [extrasFirstRequestOnly] (the default) only this
+  /// instance's first request carries them; retries and reloads do not.
   ApslAdmobBannerAd(
     super.adUnitId, {
     AdRequest? adRequest,
     this.adSize = AdSize.banner,
     BannerAdConfig? config,
+    Map<String, String>? extras,
+    bool extrasFirstRequestOnly = true,
   })  : _adRequest = adRequest ?? const AdRequest(),
-        _config = config ?? const BannerAdConfig();
+        _config = config ?? const BannerAdConfig(),
+        _extras = BannerRequestExtras(
+          extras,
+          firstRequestOnly: extrasFirstRequestOnly,
+        );
+
+  /// The request the next [load] sends. Visible for tests.
+  @visibleForTesting
+  AdRequest nextRequestForTest() => _extras.next(_adRequest);
 
   @override
   AdUnitType get adUnitType => AdUnitType.banner;
@@ -231,7 +247,7 @@ class ApslAdmobBannerAd extends ApslAdBase {
           onAdClosed: (Ad ad) => fireAdDismissed(ad),
           onAdImpression: (Ad ad) => fireAdShowed(ad),
         ),
-        request: _adRequest,
+        request: _extras.next(_adRequest),
       )..load();
     } catch (e) {
       if (generation != _loadGeneration) return;

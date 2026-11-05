@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1
+
+- Banners accept optional AdMob request `extras` (`ApslBannerAd`,
+  `ApslSequenceBannerAd`, `ApslAds.createBanner`, `ApslAdmobBannerAd`), e.g.
+  `{'collapsible': 'bottom'}`. Sent with the banner's first request only;
+  retries, network fallbacks and recovery rounds do not repeat them. Default
+  null: every existing caller sends the same request as before.
+
 ## 1.5.0
 
 - `google_mobile_ads` ^9.2.0 (GMA Android 25.5.0, iOS 13.11.0, UMP

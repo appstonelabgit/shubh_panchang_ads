@@ -22,6 +22,11 @@ class ApslSequenceBannerAd extends StatefulWidget {
   /// Fired when this instance's banner loads (never for another instance).
   final ApslAdCallback? onAdLoaded;
 
+  /// Optional AdMob request extras for the banner's first request, e.g.
+  /// `{'collapsible': 'bottom'}`; see [ApslBannerAd.extras]. Null (the
+  /// default) changes nothing.
+  final Map<String, String>? extras;
+
   /// Duration before retrying after all networks are exhausted.
   /// Defaults to 45 seconds.
   final Duration recoveryDelay;
@@ -33,15 +38,13 @@ class ApslSequenceBannerAd extends StatefulWidget {
 
   const ApslSequenceBannerAd({
     super.key,
-    this.orderOfAdNetworks = const [
-      AdNetwork.adManager,
-      AdNetwork.admob,
-    ],
+    this.orderOfAdNetworks = const [AdNetwork.adManager, AdNetwork.admob],
     this.adSize = AdSize.banner,
     this.onAdFailedToLoad,
     this.onAdShowed,
     this.onAdLoaded,
     this.recoveryDelay = const Duration(seconds: 45),
+    this.extras,
   });
 
   @override
@@ -52,6 +55,10 @@ class _ApslSequenceBannerAdState extends State<ApslSequenceBannerAd> {
   int _currentADNetworkIndex = 0;
   bool _exhausted = false;
   Timer? _recoveryTimer;
+
+  /// [ApslSequenceBannerAd.extras] go to the first child only: a fallback
+  /// network or a recovery round is a reload, not a first request.
+  bool _extrasSpent = false;
 
   @override
   void dispose() {
@@ -68,7 +75,8 @@ class _ApslSequenceBannerAdState extends State<ApslSequenceBannerAd> {
 
     while (_currentADNetworkIndex < length) {
       if (_isBannerIdAvailable(
-          widget.orderOfAdNetworks[_currentADNetworkIndex])) {
+        widget.orderOfAdNetworks[_currentADNetworkIndex],
+      )) {
         return _showBannerAd(widget.orderOfAdNetworks[_currentADNetworkIndex]);
       }
 
@@ -168,6 +176,8 @@ class _ApslSequenceBannerAdState extends State<ApslSequenceBannerAd> {
   }
 
   Widget _showBannerAd(AdNetwork priorityAdNetwork) {
+    final Map<String, String>? extras = _extrasSpent ? null : widget.extras;
+    _extrasSpent = true;
     final debugBuilder = ApslSequenceBannerAd.debugChildBuilder;
     if (debugBuilder != null) {
       return debugBuilder(priorityAdNetwork, _onAdLoaded, _onAdFailedToLoad);
@@ -178,6 +188,7 @@ class _ApslSequenceBannerAdState extends State<ApslSequenceBannerAd> {
       onAdFailedToLoad: _onAdFailedToLoad,
       onAdShowed: widget.onAdShowed,
       onAdLoaded: _onAdLoaded,
+      extras: extras,
     );
   }
 }

@@ -39,6 +39,12 @@ class ApslBannerAd extends StatefulWidget {
   /// Optional onAdLoaded callback, fired for this instance's ad only.
   final ApslAdCallback? onAdLoaded;
 
+  /// Optional AdMob request extras, e.g. `{'collapsible': 'bottom'}`. Sent
+  /// with the banner's first request only (see
+  /// [ApslAds.createBanner]); read when the banner is created, so a new map
+  /// on rebuild does not reload it. Null (the default) changes nothing.
+  final Map<String, String>? extras;
+
   /// Creates a new [ApslBannerAd] widget
   const ApslBannerAd({
     this.adNetwork = AdNetwork.admob,
@@ -47,6 +53,7 @@ class ApslBannerAd extends StatefulWidget {
     this.onAdFailedToLoad,
     this.onAdShowed,
     this.onAdLoaded,
+    this.extras,
     super.key,
   });
 
@@ -59,6 +66,10 @@ class _ApslBannerAdState extends State<ApslBannerAd> {
   late AdNetwork _currentNetwork;
   late AdSize _currentSize;
   BannerAdConfig? _currentConfig;
+
+  /// [ApslBannerAd.extras] go with the first banner this widget creates;
+  /// one rebuilt for a new network or size does not repeat them.
+  bool _extrasSpent = false;
 
   @override
   void initState() {
@@ -96,7 +107,9 @@ class _ApslBannerAdState extends State<ApslBannerAd> {
       config: _currentConfig,
       onAdFailedToLoad: widget.onAdFailedToLoad,
       onAdShowed: widget.onAdShowed,
+      extras: _extrasSpent ? null : widget.extras,
     );
+    _extrasSpent = true;
 
     _bannerAd?.addOnAdLoaded(_onBannerAdReady);
     final onAdLoaded = widget.onAdLoaded;
