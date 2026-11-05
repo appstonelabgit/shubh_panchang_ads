@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- `google_mobile_ads` ^9.2.0 (GMA Android 25.5.0, iOS 13.11.0, UMP
+  Android 4.0.0 / iOS 3.1.0). No breaking API changes from 9.1.0. The
+  plugin still defaults to the legacy SDK; the Next-Gen SDK is opt-in on
+  Android with `--dart-define=USE_NEXT_GEN_SDK=true` and is not used.
+
 ## 1.4.1
 
 Fixes for ads that failed quietly.
