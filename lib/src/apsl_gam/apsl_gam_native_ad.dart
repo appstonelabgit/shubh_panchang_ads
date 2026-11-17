@@ -193,6 +193,7 @@ class ApslGamNativeAd extends ApslAdBase {
         _loadTimeoutTimer?.cancel();
         _handleError(mapLoadAdError(error), errorMessage: error.toString());
       },
+      onPaidEvent: firePaidEvent,
       onAdImpression: (ad) {
         if (_impressionFired) return;
         _impressionFired = true;

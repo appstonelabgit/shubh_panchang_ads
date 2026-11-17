@@ -1,7 +1,9 @@
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
+import 'package:apsl_ads/src/utils/paid_event.dart';
 import 'package:apsl_ads/src/utils/webview_outage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// Base class for every ad implementation in the package.
 ///
@@ -126,6 +128,26 @@ abstract class ApslAdBase {
 
   @protected
   void fireAdShowed(Object? data) => _fanOut(_onAdShowedListeners, data);
+
+  /// Forwards a Google Mobile Ads paid event to [ApslPaidEvents.handler].
+  /// Matches [OnPaidEventCallback], so it can be passed straight to a
+  /// listener or assigned to `ad.onPaidEvent`.
+  @protected
+  void firePaidEvent(
+    Ad ad,
+    double valueMicros,
+    PrecisionType precision,
+    String currencyCode,
+  ) =>
+      ApslPaidEvents.dispatch(
+        ad: ad,
+        adUnitType: adUnitType,
+        adNetwork: adNetwork,
+        adUnitId: adUnitId,
+        valueMicros: valueMicros,
+        precision: precision,
+        currencyCode: currencyCode,
+      );
 
   @protected
   void fireAdClicked(Object? data) => _fanOut(_onAdClickedListeners, data);

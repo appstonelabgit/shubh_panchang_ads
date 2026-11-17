@@ -35,6 +35,7 @@ export 'package:apsl_ads/src/utils/ad_loading_gate.dart';
 export 'package:apsl_ads/src/utils/apsl_banner_ad.dart';
 export 'package:apsl_ads/src/utils/apsl_native_ad.dart';
 export 'package:apsl_ads/src/utils/ads_id_manager.dart';
+export 'package:apsl_ads/src/utils/paid_event.dart';
 export 'package:apsl_ads/src/utils/test_ads_id_manager.dart';
 export 'package:apsl_ads/src/utils/webview_outage.dart';
 

@@ -195,6 +195,7 @@ class ApslGamBannerAd extends ApslAdBase {
           onAdOpened: (Ad ad) => fireAdClicked(ad),
           onAdClosed: (Ad ad) => fireAdDismissed(ad),
           onAdImpression: (Ad ad) => fireAdShowed(ad),
+          onPaidEvent: firePaidEvent,
         ),
         request: const AdManagerAdRequest(),
       )..load();

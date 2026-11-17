@@ -246,6 +246,7 @@ class ApslAdmobBannerAd extends ApslAdBase {
           onAdOpened: (Ad ad) => fireAdClicked(ad),
           onAdClosed: (Ad ad) => fireAdDismissed(ad),
           onAdImpression: (Ad ad) => fireAdShowed(ad),
+          onPaidEvent: firePaidEvent,
         ),
         request: _extras.next(_adRequest),
       )..load();

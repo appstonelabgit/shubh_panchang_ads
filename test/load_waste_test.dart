@@ -13,6 +13,9 @@ class _FakeAdmobAd extends Fake implements InterstitialAd {
   FullScreenContentCallback<InterstitialAd>? fullScreenContentCallback;
 
   @override
+  OnPaidEventCallback? onPaidEvent;
+
+  @override
   Future<void> setImmersiveMode(bool immersiveModeEnabled) async {}
 
   @override

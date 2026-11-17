@@ -206,6 +206,7 @@ class ApslAdmobNativeAd extends ApslAdBase {
         _loadTimeoutTimer?.cancel();
         _handleError(mapLoadAdError(error), errorMessage: error.toString());
       },
+      onPaidEvent: firePaidEvent,
       onAdImpression: (ad) {
         // Fire impression callback exactly once per loaded ad. The
         // SDK guarantees this is called when the ad is actually

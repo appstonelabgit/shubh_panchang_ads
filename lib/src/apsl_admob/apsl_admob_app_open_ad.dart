@@ -127,6 +127,7 @@ class ApslAdmobAppOpenAd extends ApslAdBase {
             }
             _appOpenAd?.dispose();
             _appOpenAd = ad;
+            ad.onPaidEvent = firePaidEvent;
             _appOpenLoadTime = DateTime.now();
             _isLoading = false;
             _governor.onLoaded();

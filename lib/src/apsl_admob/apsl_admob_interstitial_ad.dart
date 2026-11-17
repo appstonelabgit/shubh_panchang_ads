@@ -180,6 +180,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
   void _onLoaded(InterstitialAd ad) {
     _interstitialAd?.dispose();
     _interstitialAd = ad;
+    ad.onPaidEvent = firePaidEvent;
     _loadedAt = DateTime.now();
     _isLoading = false;
     _loadTimeoutTimer?.cancel();

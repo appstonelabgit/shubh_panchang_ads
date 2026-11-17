@@ -177,6 +177,7 @@ class ApslGamInterstitialAd extends ApslAdBase {
   void _onLoaded(AdManagerInterstitialAd ad) {
     _interstitialAd?.dispose();
     _interstitialAd = ad;
+    ad.onPaidEvent = firePaidEvent;
     _loadedAt = DateTime.now();
     _isLoading = false;
     _loadTimeoutTimer?.cancel();

@@ -12,6 +12,9 @@ class _FakeAdmobAd extends Fake implements InterstitialAd {
   FullScreenContentCallback<InterstitialAd>? fullScreenContentCallback;
 
   @override
+  OnPaidEventCallback? onPaidEvent;
+
+  @override
   Future<void> setImmersiveMode(bool immersiveModeEnabled) async {}
 
   @override
@@ -23,6 +26,9 @@ class _FakeAdmobAd extends Fake implements InterstitialAd {
 
 class _FakeGamAd extends Fake implements AdManagerInterstitialAd {
   int disposed = 0;
+
+  @override
+  OnPaidEventCallback? onPaidEvent;
 
   @override
   Future<void> dispose() async => disposed++;

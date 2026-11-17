@@ -111,6 +111,7 @@ class ApslAdmobRewardedAd extends ApslAdBase {
             }
             _rewardedAd?.dispose();
             _rewardedAd = ad;
+            ad.onPaidEvent = firePaidEvent;
             _loadedAt = DateTime.now();
             _isAdLoaded = true;
             _isLoading = false;
