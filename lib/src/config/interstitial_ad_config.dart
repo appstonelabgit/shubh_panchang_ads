@@ -60,6 +60,11 @@ class InterstitialAdConfig {
   /// ad then sits unshown until the cooldown ends, or expires.
   final Duration reloadDelayAfterShow;
 
+  /// How far ahead of the moment [FullScreenLoadGates.interstitial] says an
+  /// ad could show the next one is loaded, so it is ready when that moment
+  /// comes without sitting unshown for long.
+  final Duration loadLead;
+
   /// Creates a new [InterstitialAdConfig] instance
   const InterstitialAdConfig({
     this.retryDelay = defaultRetryDelay,
@@ -74,6 +79,7 @@ class InterstitialAdConfig {
     this.noFillRetryDelay = const Duration(seconds: 60),
     this.maxCacheAge = const Duration(minutes: 55),
     this.reloadDelayAfterShow = Duration.zero,
+    this.loadLead = const Duration(minutes: 1),
   });
 
   /// Creates a copy of this config with the given fields replaced
@@ -90,6 +96,7 @@ class InterstitialAdConfig {
     Duration? noFillRetryDelay,
     Duration? maxCacheAge,
     Duration? reloadDelayAfterShow,
+    Duration? loadLead,
   }) {
     return InterstitialAdConfig(
       retryDelay: retryDelay ?? this.retryDelay,
@@ -105,6 +112,7 @@ class InterstitialAdConfig {
       noFillRetryDelay: noFillRetryDelay ?? this.noFillRetryDelay,
       maxCacheAge: maxCacheAge ?? this.maxCacheAge,
       reloadDelayAfterShow: reloadDelayAfterShow ?? this.reloadDelayAfterShow,
+      loadLead: loadLead ?? this.loadLead,
     );
   }
 
@@ -123,7 +131,8 @@ class InterstitialAdConfig {
           capCooldown == other.capCooldown &&
           noFillRetryDelay == other.noFillRetryDelay &&
           maxCacheAge == other.maxCacheAge &&
-          reloadDelayAfterShow == other.reloadDelayAfterShow;
+          reloadDelayAfterShow == other.reloadDelayAfterShow &&
+          loadLead == other.loadLead;
 
   @override
   int get hashCode => Object.hash(
@@ -139,5 +148,6 @@ class InterstitialAdConfig {
         noFillRetryDelay,
         maxCacheAge,
         reloadDelayAfterShow,
+        loadLead,
       );
 }

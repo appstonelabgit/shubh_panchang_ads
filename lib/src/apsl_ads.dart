@@ -878,6 +878,15 @@ class ApslAds {
             : null;
   }
 
+  /// Re-asks the interstitial load gate for any load it parked (see
+  /// [FullScreenLoadGates]). Cheap; call it when the gate's answer may have
+  /// changed, such as on a navigation.
+  void reconsiderInterstitialLoads() {
+    for (final ad in _interstitialAds) {
+      if (ad is ApslAdmobInterstitialAd) ad.reconsiderLoad();
+    }
+  }
+
   /// Triggers a load on every interstitial / rewarded / app-open ad that
   /// isn't already loaded.
   ///

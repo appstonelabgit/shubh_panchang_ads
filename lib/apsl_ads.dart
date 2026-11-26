@@ -33,6 +33,7 @@ export 'package:apsl_ads/src/enums/ad_unit_type.dart';
 export 'package:apsl_ads/src/utils/ad_event.dart';
 export 'package:apsl_ads/src/utils/ad_load_path.dart';
 export 'package:apsl_ads/src/utils/ad_loading_gate.dart';
+export 'package:apsl_ads/src/utils/load_gate.dart';
 export 'package:apsl_ads/src/utils/apsl_banner_ad.dart';
 export 'package:apsl_ads/src/utils/apsl_native_ad.dart';
 export 'package:apsl_ads/src/utils/ads_id_manager.dart';

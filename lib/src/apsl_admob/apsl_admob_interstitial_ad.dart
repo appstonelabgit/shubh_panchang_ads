@@ -7,6 +7,7 @@ import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
 import 'package:apsl_ads/src/utils/ad_error_mapper.dart';
 import 'package:apsl_ads/src/utils/ad_load_path.dart';
+import 'package:apsl_ads/src/utils/load_gate.dart';
 import 'package:apsl_ads/src/utils/load_retry_governor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -43,6 +44,12 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
   Timer? _retryTimer;
   Timer? _loadTimeoutTimer;
   Timer? _expiryTimer;
+
+  /// Wakes a load the host's gate deferred to just before an ad could show.
+  Timer? _gateTimer;
+
+  /// The path of a load the gate parked, replayed by [reconsiderLoad].
+  AdLoadPath? _parkedPath;
 
   /// Monotonically increasing token used to identify the current in-flight
   /// load. Stale callbacks from a previous load (e.g. one that was already
@@ -100,6 +107,9 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     _expiryTimer = null;
     _deferredReloadTimer?.cancel();
     _deferredReloadTimer = null;
+    _gateTimer?.cancel();
+    _gateTimer = null;
+    _parkedPath = null;
     _loadGeneration++; // invalidate any in-flight callbacks
     _dropCached();
     clearListeners();
@@ -131,6 +141,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
       fireAdFailedToLoad(null, malformed);
       return;
     }
+    if (path != AdLoadPath.intent && !_gateAllows(path)) return;
     if (!_governor.canLoad) return;
     if (!isRetry) _governor.onNaturalLoad();
 
@@ -171,6 +182,51 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
       _handleError(AdErrorType.unknown, errorMessage: e.toString());
     }
   }
+
+  /// Asks [FullScreenLoadGates.interstitial] whether a background load may
+  /// start. When no ad could show for a while the load waits until
+  /// [InterstitialAdConfig.loadLead] before that; when none can show at all
+  /// it is parked until [reconsiderLoad].
+  bool _gateAllows(AdLoadPath path) {
+    final decision = FullScreenLoadGates.interstitialDecision();
+    final wait = decision.wait;
+    if (wait != null && wait <= _config.loadLead) {
+      _parkedPath = null;
+      return true;
+    }
+    _gateTimer?.cancel();
+    _gateTimer = null;
+    if (wait == null) {
+      _parkedPath = path;
+    } else {
+      _parkedPath = null;
+      _gateTimer = Timer(wait - _config.loadLead, () {
+        _gateTimer = null;
+        // In the background AdLoadResumer loads it on the next resume.
+        if (isAppInForeground && !isAdLoaded) loadFor(path);
+      });
+    }
+    fireLoadRecord(path, AdLoadStage.deferred, error: decision.reason);
+    return false;
+  }
+
+  /// Runs a load the gate parked, once the host knows its answer may have
+  /// changed (a navigation, an ad-free window or plan ending). Asks the gate
+  /// again, so it is safe to call often.
+  void reconsiderLoad() {
+    final path = _parkedPath;
+    if (path == null || isAdLoaded || _isLoading) return;
+    if (!isAppInForeground) return;
+    _load(path);
+  }
+
+  /// Whether the gate parked the last background load.
+  @visibleForTesting
+  bool get debugIsParked => _parkedPath != null;
+
+  /// Whether the gate scheduled a load for later.
+  @visibleForTesting
+  bool get debugHasGateTimer => _gateTimer != null;
 
   void _onSdkLoaded(int generation, InterstitialAd ad) {
     // Ignore late callbacks for a load that was superseded.
