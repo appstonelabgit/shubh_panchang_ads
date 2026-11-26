@@ -8,6 +8,7 @@ import 'package:apsl_ads/src/enums/ad_unit_type.dart';
 import 'package:apsl_ads/src/utils/ad_error_mapper.dart';
 import 'package:apsl_ads/src/utils/ad_load_path.dart';
 import 'package:apsl_ads/src/utils/load_retry_governor.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 /// A class that encapsulates the logic for AdMob's Rewarded Ads.
@@ -92,13 +93,23 @@ class ApslAdmobRewardedAd extends ApslAdBase {
 
     final timeout = _config.loadTimeout;
     if (timeout != null) {
+      // Soft timeout, as for interstitials: report it, keep the request
+      // open so a late fill is cached, and start no second request until
+      // it answers or [abandonAfterTimeout] more timeouts pass.
       _loadTimeoutTimer = Timer(timeout, () {
         if (generation != _loadGeneration || _isAdLoaded) return;
-        _isLoading = false;
-        _handleError(
-          AdErrorType.timeout,
-          errorMessage: 'Rewarded ad load timed out',
-        );
+        const message = 'Rewarded ad load timed out';
+        fireLoadRecord(AdLoadPath.intent, AdLoadStage.failed, error: message);
+        fireAdFailedToLoad(null, message);
+        _loadTimeoutTimer = Timer(timeout * abandonAfterTimeout, () {
+          if (generation != _loadGeneration || _isAdLoaded) return;
+          _isLoading = false;
+          _loadGeneration++;
+          _handleError(
+            AdErrorType.timeout,
+            errorMessage: '$message (abandoned)',
+          );
+        });
       });
     }
 
@@ -107,22 +118,7 @@ class ApslAdmobRewardedAd extends ApslAdBase {
         adUnitId: adUnitId,
         request: _adRequest,
         rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdLoaded: (RewardedAd ad) {
-            if (generation != _loadGeneration) {
-              ad.dispose();
-              return;
-            }
-            _rewardedAd?.dispose();
-            _rewardedAd = ad;
-            ad.onPaidEvent = firePaidEvent;
-            _loadedAt = DateTime.now();
-            _isAdLoaded = true;
-            _isLoading = false;
-            _governor.onLoaded();
-            _loadTimeoutTimer?.cancel();
-            fireLoadRecord(AdLoadPath.intent, AdLoadStage.loaded);
-            fireAdLoaded(ad);
-          },
+          onAdLoaded: (RewardedAd ad) => _onSdkLoaded(generation, ad),
           onAdFailedToLoad: (LoadAdError error) {
             if (generation != _loadGeneration) return;
             _rewardedAd = null;
@@ -144,6 +140,17 @@ class ApslAdmobRewardedAd extends ApslAdBase {
     }
   }
 
+  /// How many more load timeouts a timed-out request is waited for.
+  static const int abandonAfterTimeout = 2;
+
+  /// Whether a request is in flight.
+  @visibleForTesting
+  bool get debugIsLoading => _isLoading;
+
+  /// The SDK's success callback for the request in flight.
+  @visibleForTesting
+  void debugSdkLoaded(RewardedAd ad) => _onSdkLoaded(_loadGeneration, ad);
+
   /// Rewarded ads load only on demand ([ApslAds.loadAndShowRewardedAd]),
   /// whose caller is waiting with a timeout — so a failure is reported and
   /// never retried in the background. A unit that can never load is
@@ -162,6 +169,23 @@ class ApslAdmobRewardedAd extends ApslAdBase {
               '${DisabledAdUnits.reasonFor(adUnitId)}'
           : errorMessage ?? errorType.message,
     );
+  }
+
+  void _onSdkLoaded(int generation, RewardedAd ad) {
+    if (generation != _loadGeneration) {
+      ad.dispose();
+      return;
+    }
+    _rewardedAd?.dispose();
+    _rewardedAd = ad;
+    ad.onPaidEvent = firePaidEvent;
+    _loadedAt = DateTime.now();
+    _isAdLoaded = true;
+    _isLoading = false;
+    _governor.onLoaded();
+    _loadTimeoutTimer?.cancel();
+    fireLoadRecord(AdLoadPath.intent, AdLoadStage.loaded);
+    fireAdLoaded(ad);
   }
 
   @override

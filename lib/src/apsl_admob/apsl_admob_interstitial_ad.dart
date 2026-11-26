@@ -157,11 +157,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     if (timeout != null) {
       _loadTimeoutTimer = Timer(timeout, () {
         if (generation != _loadGeneration || isAdLoaded) return;
-        _isLoading = false;
-        _handleError(
-          AdErrorType.timeout,
-          errorMessage: 'AdMob interstitial ad load timed out',
-        );
+        _onSoftTimeout(generation, timeout);
       });
     }
 
@@ -228,6 +224,26 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
   @visibleForTesting
   bool get debugHasGateTimer => _gateTimer != null;
 
+  /// The request has not answered within [InterstitialAdConfig.loadTimeout].
+  /// It is reported, but the request stays open: a late fill is cached
+  /// rather than thrown away by a second request, and no retry starts while
+  /// the first can still land. Only after [abandonAfterTimeout] times the
+  /// timeout more is it given up and handed to the retry governor.
+  void _onSoftTimeout(int generation, Duration timeout) {
+    const message = 'AdMob interstitial ad load timed out';
+    fireLoadRecord(_path, AdLoadStage.failed, error: message);
+    fireAdFailedToLoad(null, message);
+    _loadTimeoutTimer = Timer(timeout * abandonAfterTimeout, () {
+      if (generation != _loadGeneration || isAdLoaded) return;
+      _isLoading = false;
+      _loadGeneration++; // a callback after this is stale
+      _handleError(AdErrorType.timeout, errorMessage: '$message (abandoned)');
+    });
+  }
+
+  /// How many more load timeouts a timed-out request is waited for.
+  static const int abandonAfterTimeout = 2;
+
   void _onSdkLoaded(int generation, InterstitialAd ad) {
     // Ignore late callbacks for a load that was superseded.
     if (generation != _loadGeneration) {
@@ -247,7 +263,15 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
 
   /// The SDK's success callback for the request in flight.
   @visibleForTesting
-  void debugSdkLoaded(InterstitialAd ad) => _onSdkLoaded(_loadGeneration, ad);
+
+  /// [generation] defaults to the request in flight; pass an earlier
+  /// [debugLoadGeneration] to answer a request that was given up.
+  void debugSdkLoaded(InterstitialAd ad, {int? generation}) =>
+      _onSdkLoaded(generation ?? _loadGeneration, ad);
+
+  /// Identifies the request in flight.
+  @visibleForTesting
+  int get debugLoadGeneration => _loadGeneration;
 
   /// The SDK's failure callback for the request in flight.
   @visibleForTesting
