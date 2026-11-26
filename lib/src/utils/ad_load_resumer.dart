@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:apsl_ads/src/apsl_ad_base.dart';
+import 'package:apsl_ads/src/utils/ad_load_path.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 
@@ -90,7 +91,7 @@ class AdLoadResumer with WidgetsBindingObserver {
       if (!ad.isAdLoaded && ad.autoLoadAllowed) {
         // Fire-and-forget. Each ad's load() is internally guarded by
         // its own `_isLoading` flag, so a duplicate call is a no-op.
-        ad.load();
+        ad.loadFor(AdLoadPath.resume);
       }
     }
   }

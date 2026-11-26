@@ -6,6 +6,7 @@ import 'package:apsl_ads/src/enums/ad_error_type.dart';
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
 import 'package:apsl_ads/src/utils/ad_error_mapper.dart';
+import 'package:apsl_ads/src/utils/ad_load_path.dart';
 import 'package:apsl_ads/src/utils/load_retry_governor.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -86,6 +87,8 @@ class ApslAdmobRewardedAd extends ApslAdBase {
     _loadTimeoutTimer?.cancel();
 
     final generation = ++_loadGeneration;
+    // Rewarded ads load only when the host asks.
+    fireLoadRecord(AdLoadPath.intent, AdLoadStage.requested);
 
     final timeout = _config.loadTimeout;
     if (timeout != null) {
@@ -117,6 +120,7 @@ class ApslAdmobRewardedAd extends ApslAdBase {
             _isLoading = false;
             _governor.onLoaded();
             _loadTimeoutTimer?.cancel();
+            fireLoadRecord(AdLoadPath.intent, AdLoadStage.loaded);
             fireAdLoaded(ad);
           },
           onAdFailedToLoad: (LoadAdError error) {
@@ -146,6 +150,11 @@ class ApslAdmobRewardedAd extends ApslAdBase {
   /// disabled for the session with one clear event.
   void _handleError(AdErrorType errorType, {String? errorMessage}) {
     final decision = _governor.onFailure(errorType, message: errorMessage);
+    fireLoadRecord(
+      AdLoadPath.intent,
+      AdLoadStage.failed,
+      error: errorMessage ?? errorType.message,
+    );
     fireAdFailedToLoad(
       null,
       decision.disabledNow

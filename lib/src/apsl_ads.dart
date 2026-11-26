@@ -491,7 +491,7 @@ class ApslAds {
       _interstitialAds.add(ad);
       _eventController.setupEvents(ad);
       _seedBlock(ad);
-      ad.load();
+      ad.loadFor(AdLoadPath.startup);
     }
 
     // Rewarded
@@ -568,7 +568,7 @@ class ApslAds {
       _interstitialAds.add(ad);
       _eventController.setupEvents(ad);
       _seedBlock(ad);
-      ad.load();
+      ad.loadFor(AdLoadPath.startup);
     }
 
     // App Open

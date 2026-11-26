@@ -6,6 +6,7 @@ import 'package:apsl_ads/src/enums/ad_error_type.dart';
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
 import 'package:apsl_ads/src/utils/ad_error_mapper.dart';
+import 'package:apsl_ads/src/utils/ad_load_path.dart';
 import 'package:apsl_ads/src/utils/load_retry_governor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -47,6 +48,9 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
   /// load. Stale callbacks from a previous load (e.g. one that was already
   /// timed out) check this and bail out instead of clobbering newer state.
   int _loadGeneration = 0;
+
+  /// Why the request in flight (or the last one) was made.
+  AdLoadPath _path = AdLoadPath.intent;
 
   ApslAdmobInterstitialAd(
     super.adUnitId, {
@@ -110,11 +114,15 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
   }
 
   /// A load the app asked for. Our own retry goes through [_load] with
-  /// `isRetry: true`, so it can't reset the retry budget.
+  /// [AdLoadPath.retry], so it can't reset the retry budget.
   @override
-  Future<void> load() => _load(isRetry: false);
+  Future<void> load() => _load(AdLoadPath.intent);
 
-  Future<void> _load({required bool isRetry}) async {
+  @override
+  Future<void> loadFor(AdLoadPath path) => _load(path);
+
+  Future<void> _load(AdLoadPath path) async {
+    final bool isRetry = path == AdLoadPath.retry;
     if (_isStale) _dropCached();
     if (isAdLoaded || _isLoading) return;
 
@@ -131,6 +139,8 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     _retryTimer?.cancel();
 
     final generation = ++_loadGeneration;
+    _path = path;
+    fireLoadRecord(path, AdLoadStage.requested);
 
     final timeout = _config.loadTimeout;
     if (timeout != null) {
@@ -149,24 +159,9 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
         adUnitId: adUnitId,
         request: _adRequest,
         adLoadCallback: InterstitialAdLoadCallback(
-          onAdLoaded: (InterstitialAd ad) {
-            // Ignore late callbacks for a load that was superseded.
-            if (generation != _loadGeneration) {
-              ad.dispose();
-              return;
-            }
-            _onLoaded(ad);
-          },
-          onAdFailedToLoad: (LoadAdError error) {
-            if (generation != _loadGeneration) return;
-            _interstitialAd = null;
-            _isLoading = false;
-            _loadTimeoutTimer?.cancel();
-            _handleError(
-              mapLoadAdError(error),
-              errorMessage: error.toString(),
-            );
-          },
+          onAdLoaded: (InterstitialAd ad) => _onSdkLoaded(generation, ad),
+          onAdFailedToLoad: (LoadAdError error) =>
+              _onSdkFailed(generation, error),
         ),
       );
     } catch (e) {
@@ -177,6 +172,36 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     }
   }
 
+  void _onSdkLoaded(int generation, InterstitialAd ad) {
+    // Ignore late callbacks for a load that was superseded.
+    if (generation != _loadGeneration) {
+      ad.dispose();
+      return;
+    }
+    _onLoaded(ad);
+  }
+
+  void _onSdkFailed(int generation, LoadAdError error) {
+    if (generation != _loadGeneration) return;
+    _interstitialAd = null;
+    _isLoading = false;
+    _loadTimeoutTimer?.cancel();
+    _handleError(mapLoadAdError(error), errorMessage: error.toString());
+  }
+
+  /// The SDK's success callback for the request in flight.
+  @visibleForTesting
+  void debugSdkLoaded(InterstitialAd ad) => _onSdkLoaded(_loadGeneration, ad);
+
+  /// The SDK's failure callback for the request in flight.
+  @visibleForTesting
+  void debugSdkFailed(LoadAdError error) =>
+      _onSdkFailed(_loadGeneration, error);
+
+  /// Whether a request is in flight.
+  @visibleForTesting
+  bool get debugIsLoading => _isLoading;
+
   void _onLoaded(InterstitialAd ad) {
     _interstitialAd?.dispose();
     _interstitialAd = ad;
@@ -185,6 +210,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     _isLoading = false;
     _loadTimeoutTimer?.cancel();
     _governor.onLoaded();
+    fireLoadRecord(_path, AdLoadStage.loaded);
     _expiryTimer?.cancel();
     _expiryTimer = Timer(_config.maxCacheAge, () => _expire(ad));
     fireAdLoaded(ad);
@@ -198,7 +224,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     _expiryTimer = null;
     if (!identical(_interstitialAd, ad) || _isShowing) return;
     _dropCached();
-    if (isAppInForeground) load();
+    if (isAppInForeground) loadFor(AdLoadPath.expiry);
   }
 
   /// Runs the load-success path with [ad], bypassing the SDK.
@@ -207,6 +233,11 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
 
   void _handleError(AdErrorType errorType, {String? errorMessage}) {
     final decision = _governor.onFailure(errorType, message: errorMessage);
+    fireLoadRecord(
+      _path,
+      AdLoadStage.failed,
+      error: errorMessage ?? errorType.message,
+    );
     fireAdFailedToLoad(
       null,
       decision.disabledNow
@@ -219,7 +250,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     if (!_config.enableAutoRetry || retryAfter == null) return;
     _retryTimer?.cancel();
     _retryTimer = Timer(retryAfter, () {
-      if (!isAdLoaded && !_isLoading) _load(isRetry: true);
+      if (!isAdLoaded && !_isLoading) _load(AdLoadPath.retry);
     });
   }
 
@@ -265,14 +296,16 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     if (_config.autoReloadAfterShow) {
       final delay = _config.reloadDelayAfterShow;
       if (delay <= Duration.zero) {
-        load();
+        loadFor(AdLoadPath.afterShow);
       } else {
         _autoLoadNotBefore = DateTime.now().add(delay);
         _deferredReloadTimer?.cancel();
         _deferredReloadTimer = Timer(delay, () {
           _deferredReloadTimer = null;
           // In the background AdLoadResumer loads it on the next resume.
-          if (isAppInForeground && !isAdLoaded) load();
+          if (isAppInForeground && !isAdLoaded) {
+            loadFor(AdLoadPath.afterShow);
+          }
         });
       }
     }

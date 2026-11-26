@@ -1,5 +1,6 @@
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
+import 'package:apsl_ads/src/utils/ad_load_path.dart';
 import 'package:apsl_ads/src/utils/paid_event.dart';
 import 'package:apsl_ads/src/utils/webview_outage.dart';
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,22 @@ abstract class ApslAdBase {
 
   /// Loads the ad. No-op if already loading or loaded.
   Future<void> load();
+
+  /// [load] for a known reason. Full-screen formats tag their requests with
+  /// [path] (see [ApslLoadEvents]); the rest just load.
+  Future<void> loadFor(AdLoadPath path) => load();
+
+  /// Reports a load event for [path] to [ApslLoadEvents].
+  @protected
+  void fireLoadRecord(AdLoadPath path, AdLoadStage stage, {String? error}) =>
+      ApslLoadEvents.dispatch(AdLoadRecord(
+        adUnitType: adUnitType,
+        adNetwork: adNetwork,
+        adUnitId: adUnitId,
+        path: path,
+        stage: stage,
+        error: error,
+      ));
 
   dynamic show();
 
