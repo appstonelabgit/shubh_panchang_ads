@@ -86,7 +86,7 @@ void main() {
     expect(requested(), ['startup']);
     expect(gma.count('loadInterstitialAd'), 1);
 
-    ad.debugSdkFailed(LoadAdError(2, 'x', 'Network error', null));
+    ad.debugSdkFailed(LoadAdError(3, 'x', 'No fill', null));
     expect(records.last.stage, AdLoadStage.failed);
     expect(records.last.path, AdLoadPath.startup);
 

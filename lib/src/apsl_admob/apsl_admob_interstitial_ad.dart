@@ -72,6 +72,7 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
           capCooldown: (config ?? const InterstitialAdConfig()).capCooldown,
           noFillRetryDelay:
               (config ?? const InterstitialAdConfig()).noFillRetryDelay,
+          transientBackoff: true,
         );
 
   @override
@@ -329,7 +330,15 @@ class ApslAdmobInterstitialAd extends ApslAdBase {
     final retryAfter = decision.retryAfter;
     if (!_config.enableAutoRetry || retryAfter == null) return;
     _retryTimer?.cancel();
-    _retryTimer = Timer(retryAfter, () {
+    _retryTimer = Timer(retryAfter, () async {
+      if (isAdLoaded || _isLoading) return;
+      // Offline, a retry only fails again; AdLoadResumer reloads on
+      // reconnect.
+      if (await LoadRetryGovernor.isOffline()) {
+        fireLoadRecord(AdLoadPath.retry, AdLoadStage.deferred,
+            error: 'offline');
+        return;
+      }
       if (!isAdLoaded && !_isLoading) _load(AdLoadPath.retry);
     });
   }

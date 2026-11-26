@@ -2,6 +2,7 @@ import 'package:apsl_ads/src/enums/ad_error_type.dart';
 import 'package:apsl_ads/src/enums/ad_network.dart';
 import 'package:apsl_ads/src/enums/ad_unit_type.dart';
 import 'package:apsl_ads/src/utils/webview_outage.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 
 /// What to do after a failed load.
@@ -37,6 +38,8 @@ class LoadRetryGovernor {
     required this.adUnitType,
     this.capCooldown = const Duration(minutes: 15),
     this.noFillRetryDelay = const Duration(seconds: 60),
+    this.transientBackoff = false,
+    this.maxBackoff = const Duration(minutes: 15),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -45,10 +48,43 @@ class LoadRetryGovernor {
   final AdUnitType adUnitType;
   final Duration capCooldown;
   final Duration noFillRetryDelay;
+
+  /// Back off on repeated internal (code 0) and network errors: the n-th in
+  /// a row blocks every load of the unit for [noFillRetryDelay] × 2^(n-1),
+  /// at most [maxBackoff], and the single retry waits for the same. The
+  /// retry budget is unchanged. Off for formats that load only on demand.
+  final bool transientBackoff;
+  final Duration maxBackoff;
   final DateTime Function() _clock;
 
   DateTime? _blockedUntil;
+  DateTime? _backoffUntil;
+  int _transientFailures = 0;
   bool _retryUsed = false;
+
+  /// Whether the device has no network now. A retry that finds it offline
+  /// is dropped; [AdLoadResumer] loads again when the network returns.
+  static Future<bool> Function() isOffline = _connectivityOffline;
+
+  static Future<bool> _connectivityOffline() async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      return results.isEmpty ||
+          results.every((r) => r == ConnectivityResult.none);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Restores the real connectivity check.
+  @visibleForTesting
+  static void resetIsOffline() => isOffline = _connectivityOffline;
+
+  /// When the transient-error backoff ends, or null.
+  DateTime? get backoffUntil {
+    final until = _backoffUntil;
+    return until != null && _clock().isBefore(until) ? until : null;
+  }
 
   bool get isDisabled => DisabledAdUnits.isDisabled(adUnitId);
 
@@ -56,6 +92,7 @@ class LoadRetryGovernor {
   bool get canLoad {
     if (isDisabled) return false;
     if (!WebViewOutage.instance.canLoad) return false;
+    if (backoffUntil != null) return false;
     final until = _blockedUntil;
     return until == null || !_clock().isBefore(until);
   }
@@ -79,6 +116,8 @@ class LoadRetryGovernor {
 
   void onLoaded() {
     _blockedUntil = null;
+    _backoffUntil = null;
+    _transientFailures = 0;
     _retryUsed = false;
   }
 
@@ -98,10 +137,23 @@ class LoadRetryGovernor {
       case AdErrorType.webViewUnavailable:
         // WebViewOutage decides when any ad may load again.
         return LoadFailureDecision.none;
-      case AdErrorType.noFill:
-      case AdErrorType.timeout:
       case AdErrorType.networkError:
       case AdErrorType.internalError:
+        if (transientBackoff) {
+          _transientFailures++;
+          final int shift = (_transientFailures - 1).clamp(0, 10);
+          Duration wait = noFillRetryDelay * (1 << shift);
+          if (wait > maxBackoff) wait = maxBackoff;
+          _backoffUntil = _clock().add(wait);
+          if (_retryUsed) return LoadFailureDecision.none;
+          _retryUsed = true;
+          return LoadFailureDecision._(retryAfter: wait);
+        }
+        if (_retryUsed) return LoadFailureDecision.none;
+        _retryUsed = true;
+        return LoadFailureDecision._(retryAfter: noFillRetryDelay);
+      case AdErrorType.noFill:
+      case AdErrorType.timeout:
       case AdErrorType.unknown:
         if (_retryUsed) return LoadFailureDecision.none;
         _retryUsed = true;
