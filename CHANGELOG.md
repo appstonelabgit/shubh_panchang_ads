@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `initialize(loadAppOpenBeforeAdapters: true)` starts the AdMob app-open
+  preload right after `MobileAds.instance.initialize()` is called, without
+  waiting for the bidding adapters. Still one initialize call; interstitial
+  and rewarded wait for it as before. Default false.
+- `_initAdmob` wires app-open first, then interstitial, then rewarded.
+
 ## 1.5.1
 
 - Banners accept optional AdMob request `extras` (`ApslBannerAd`,

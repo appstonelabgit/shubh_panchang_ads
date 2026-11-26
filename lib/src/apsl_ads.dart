@@ -111,6 +111,10 @@ class ApslAds {
   ///   "frequency cap reached", that unit is not requested again for this
   ///   long. [loadBlockedUntil] carries such blocks over from an earlier run
   ///   (see [loadBlockedUntilFor]); the app persists them.
+  /// * [loadAppOpenBeforeAdapters]: when true, the AdMob app-open preload
+  ///   starts right after `MobileAds.instance.initialize()` is called,
+  ///   without waiting for the bidding adapters to finish. Interstitial and
+  ///   rewarded still wait for initialize. Default false.
   Future<void> initialize(
     AdsIdManager manager, {
     bool isShowAppOpenOnAppStateChange = false,
@@ -130,6 +134,7 @@ class ApslAds {
     Duration appOpenCapCooldown = Duration.zero,
     Map<AdUnitType, DateTime> loadBlockedUntil = const {},
     bool enableAdManager = true,
+    bool loadAppOpenBeforeAdapters = false,
   }) async {
     _appOpenCapCooldown = appOpenCapCooldown;
     _loadBlockedUntil = loadBlockedUntil;
@@ -176,7 +181,23 @@ class ApslAds {
           // Initialize the Mobile Ads SDK exactly once. We await this
           // because no ad load can succeed before the SDK is ready.
           if (!_isMobileAdNetworkInitialized) {
-            final response = await MobileAds.instance.initialize();
+            final initWatch = Stopwatch()..start();
+            _logger.logInfo('MobileAds initialize called');
+            final initFuture = MobileAds.instance.initialize();
+            if (loadAppOpenBeforeAdapters) {
+              // App-open is the first ad a cold start can show; its load
+              // needs the SDK, not the bidding adapters. The manager is
+              // created once here; _initAdmob below skips it.
+              _logger.logInfo('App-open early load: starting before adapters');
+              _initAdmobAppOpen(
+                appOpenAdUnitId: appAdId.appOpenId,
+                isShowAppOpenOnAppStateChange: isShowAppOpenOnAppStateChange,
+              );
+            }
+            final response = await initFuture;
+            _logger.logInfo(
+              'MobileAds initialize done in ${initWatch.elapsedMilliseconds} ms',
+            );
 
             response.adapterStatuses.forEach((key, value) {
               _logger.logInfo(
@@ -687,6 +708,10 @@ class ApslAds {
       return false;
     }
   }
+
+  /// Number of full-screen ad managers registered for [type].
+  @visibleForTesting
+  int debugAdCount(AdUnitType type) => _adsForType(type).length;
 
   /// Registers a full-screen [ad] as `initialize` would, without loading.
   @visibleForTesting
