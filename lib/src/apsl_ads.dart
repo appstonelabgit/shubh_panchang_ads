@@ -449,6 +449,12 @@ class ApslAds {
     String? rewardedAdUnitId,
     bool isShowAppOpenOnAppStateChange = true,
   }) {
+    // App open first: it is the first ad a cold start can show.
+    _initAdmobAppOpen(
+      appOpenAdUnitId: appOpenAdUnitId,
+      isShowAppOpenOnAppStateChange: isShowAppOpenOnAppStateChange,
+    );
+
     // Interstitial
     if (interstitialAdUnitId != null &&
         _interstitialAds.doesNotContain(
@@ -483,8 +489,14 @@ class ApslAds {
       _eventController.setupEvents(ad);
       // Never preloaded: loadAndShowRewardedAd loads one when asked.
     }
+  }
 
-    // App Open
+  /// Creates the AdMob app-open manager and starts its silent preload.
+  /// No-op when one already exists for [appOpenAdUnitId].
+  void _initAdmobAppOpen({
+    String? appOpenAdUnitId,
+    bool isShowAppOpenOnAppStateChange = true,
+  }) {
     if (!forceStopToLoadAds &&
         appOpenAdUnitId != null &&
         _appOpenAds.doesNotContain(
